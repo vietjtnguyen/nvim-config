@@ -260,11 +260,14 @@ is marked "●".
 
 	<CR>	|:tcd| the current tab to the directory, moving it to the
 		matching group (like |cwdtabs-gGc|, but to any zoxide dir).
-	<C-t>	Open the directory in a new tab as a netrw listing, and
+	<C-t>	Open the directory in a new tab with a terminal running in
+		it, |:tcd|'d to the directory and left in |Terminal-mode| so
+		you can start working (e.g. launch claude) at once.
+	<C-e>	Open the directory in a new tab as a netrw listing, and
 		|:tcd| that tab to it.
 
-Either way the |:tcd| regroups the tabline automatically.  A stale zoxide
-entry whose directory no longer exists is reported, not opened.
+Every action |:tcd|'s its tab, so the tabline regroups automatically.  A stale
+zoxide entry whose directory no longer exists is reported, not opened.
 
 Invoke it with :CwdTabsPickZoxide, <Plug>(cwdtabs-pick-zoxide), or
 require('cwdtabs.pickers').pick_zoxide().  It needs both telescope.nvim and
