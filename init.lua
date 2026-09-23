@@ -318,8 +318,9 @@ vim.keymap.set('n', '<C-g><C-g>', '<Plug>(cwdtabs-pick-tabs)',
   { remap = true, desc = 'Pick Tab' })
 
 -- <Space>z picks a directory from zoxide (frecency order, like `zi`) and re-roots
--- a tab on it: <CR> the current tab, <C-t> a new tab (netrw listing). The :tcd
--- makes cwdtabs regroup, so this is how you pull a new project into the tabline.
+-- a tab on it: <CR> the current tab, <C-t> a new terminal tab (ready to type),
+-- <C-e> a new netrw tab. The :tcd makes cwdtabs regroup, so this is how you pull
+-- a new project into the tabline -- often to start a claude session in it.
 -- Bound through the plugin's <Plug> surface; needs telescope and the zoxide CLI.
 vim.keymap.set('n', '<Space>z', '<Plug>(cwdtabs-pick-zoxide)',
   { remap = true, desc = 'Zoxide → tcd tab' })

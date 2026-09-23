@@ -213,29 +213,45 @@ function M.pick_groups(opts)
   run('Tab groups (CWD)', entries, nil, opts)
 end
 
--- Re-root a tab on `dir`: <CR> :tcd's the current tab (like gGc, but to any
--- zoxide dir), <C-t> opens `dir` in a NEW tab as a netrw listing and :tcd's that
--- tab to it. Either way the :tcd fires DirChanged, so cwdtabs regroups on its
--- own -- we don't touch the grouping. A zoxide entry can outlive its directory
--- (zoxide only prunes on its own writes), so guard existence and report rather
--- than let :tcd/:tabedit throw. The "tcd →" message matches cwdtabs.tcd_to_buffer.
-local function open_zoxide_dir(dir, in_new_tab)
+-- Re-root a tab on `dir`. `mode` picks the destination:
+--   'tcd'      -- :tcd the current tab (like gGc, but to any zoxide dir)
+--   'terminal' -- new tab with a terminal running in `dir`, ready to type
+--   'netrw'    -- new tab showing `dir` as a netrw listing
+-- Every mode :tcd's the landing tab, which fires DirChanged so cwdtabs regroups
+-- on its own -- we don't touch the grouping. For 'terminal' the tab is :tcd'd
+-- before :terminal so the shell inherits `dir` as its cwd. A zoxide entry can
+-- outlive its directory (zoxide only prunes on its own writes), so guard
+-- existence and report rather than let :tcd/:tabedit throw. The "tcd →" message
+-- matches cwdtabs.tcd_to_buffer.
+local function open_zoxide_dir(dir, mode)
   if vim.fn.isdirectory(dir) == 0 then
     vim.notify('cwdtabs: no such directory: ' .. dir, vim.log.levels.WARN)
     return
   end
   local esc = vim.fn.fnameescape(dir)
-  if in_new_tab then vim.cmd('tabedit ' .. esc) end
+  if mode == 'netrw' then
+    vim.cmd('tabedit ' .. esc)
+  elseif mode == 'terminal' then
+    vim.cmd('tabnew')
+  end
   vim.cmd('tcd ' .. esc)
+  if mode == 'terminal' then
+    vim.cmd('terminal')
+    -- Land in terminal-insert so you can start working immediately. Scheduled
+    -- so it runs after telescope finishes tearing down its window, which can
+    -- otherwise swallow an immediate startinsert.
+    vim.schedule(function() vim.cmd('startinsert') end)
+  end
   vim.notify('tcd → ' .. dir)
 end
 
 -- Pick a directory from the zoxide database (frecency order, like `zi`) and
--- re-root a tab on it -- <CR> the current tab, <C-t> a new tab. The current
--- tab's directory is marked '●'. zoxide lists newest/most-frecent first and an
--- empty telescope query preserves that order, so the top entries are your most
--- frequented dirs. Sourced synchronously: `zoxide query --list` is a fast
--- one-shot on an explicit keypress, not a hot path.
+-- re-root a tab on it -- <CR> the current tab, <C-t> a new terminal tab, <C-e> a
+-- new netrw tab (see open_zoxide_dir). The current tab's directory is marked
+-- '●'. zoxide lists newest/most-frecent first and an empty telescope query
+-- preserves that order, so the top entries are your most frequented dirs.
+-- Sourced synchronously: `zoxide query --list` is a fast one-shot on an explicit
+-- keypress, not a hot path.
 function M.pick_zoxide(opts)
   if vim.fn.executable('zoxide') == 0 then
     vim.notify('cwdtabs: zoxide not found on PATH', vim.log.levels.WARN)
@@ -270,16 +286,17 @@ function M.pick_zoxide(opts)
     }),
     sorter = conf.generic_sorter(opts),
     attach_mappings = function(bufnr, map)
-      actions.select_default:replace(function()
-        local entry = action_state.get_selected_entry()
-        actions.close(bufnr)
-        if entry then open_zoxide_dir(entry.value.dir, false) end
-      end)
-      map({ 'i', 'n' }, '<C-t>', function()
-        local entry = action_state.get_selected_entry()
-        actions.close(bufnr)
-        if entry then open_zoxide_dir(entry.value.dir, true) end
-      end)
+      -- Close the picker, then act on the selection in the given mode.
+      local function act(mode)
+        return function()
+          local entry = action_state.get_selected_entry()
+          actions.close(bufnr)
+          if entry then open_zoxide_dir(entry.value.dir, mode) end
+        end
+      end
+      actions.select_default:replace(act('tcd'))
+      map({ 'i', 'n' }, '<C-t>', act('terminal'))
+      map({ 'i', 'n' }, '<C-e>', act('netrw'))
       return true
     end,
   }):find()
