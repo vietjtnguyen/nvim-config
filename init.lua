@@ -107,6 +107,25 @@ vim.api.nvim_create_autocmd('TermOpen', {
   end,
 })
 
+-- :AnsiView -- render the current buffer's ANSI escapes (colored logs, etc.) by
+-- feeding its text to a process-less terminal (nvim_open_term), shown in place
+-- of the file in the current window; <C-^> returns. With no process there is
+-- nothing to exit, so it never auto-closes. scrollback is raised to its max
+-- before the terminal opens because the 10000 default silently drops the start
+-- of longer files; bufhidden=wipe discards the view once you leave it.
+vim.api.nvim_create_user_command('AnsiView', function()
+  local lines = vim.api.nvim_buf_get_lines(0, 0, -1, false)
+  local buf = vim.api.nvim_create_buf(false, true)
+  vim.bo[buf].bufhidden = 'wipe'
+  vim.bo[buf].scrollback = 100000
+  vim.api.nvim_win_set_buf(0, buf)
+  local chan = vim.api.nvim_open_term(buf, {})
+  vim.api.nvim_chan_send(chan, table.concat(lines, '\r\n'))
+  if #lines > 100000 then
+    vim.notify('AnsiView: only the last 100000 lines are kept', vim.log.levels.WARN)
+  end
+end, { desc = 'View the buffer with ANSI colors rendered' })
+
 --------------------------------------------------------------------------------
 -- Grouped tabline by tab-local CWD (cwdtabs)
 --------------------------------------------------------------------------------
